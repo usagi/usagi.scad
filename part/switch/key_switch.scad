@@ -5,6 +5,7 @@ include <../../geometry/chamfered_cube.scad>
 include <../../utility/color/HSL.scad>
 
 include <key_switch/make_switch_parameters.scad>
+include <key_switch/reference_switch_parameters.scad>
 include <key_switch/stem.scad>
 include <key_switch/housing_bottom.scad>
 include <key_switch/housing_top.scad>
@@ -15,9 +16,9 @@ module key_switch
 , no_spring = true
 )
 {
-  echo( "cherry_mx_switch: この機能は実装途中です。現在はステムの造形にのみ対応しています。たぶん数日以内に実装します。" );
+  echo( "key_switch: ハウジング・スプリングは試作スタブです。造形には key_switch_stem( data ) を使用してください。" );
   
-  let( data = data == [ ] ? switch_reference_data_MX : data )
+  let( data = data == [ ] ? reference_switch_parameters_Cherry_MX : data )
   {
     key_switch_stem( data );
     if ( ! no_spring )

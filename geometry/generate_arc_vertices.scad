@@ -50,13 +50,15 @@ function generate_arc_vertices_fs( radius, angle_first, angle_last ) =
 /// @param internal_angle 再帰構築用内部角度値
 /// @param internal_buffer 再帰構築用内部バッファー
 function generate_arc_vertices_range( radius, angle_range, internal_angle = [ ], internal_buffer = [ ] ) =
-  let( internal_angle = internal_angle == [ ] ? angle_range[ 0 ] : internal_angle )
-    internal_angle > angle_range[ 2 ]
-      ? concat( internal_buffer, [ to_cartesian_from_polar( radius, angle_range[ 2 ] ) ] )
-      : generate_arc_vertices_range
-        ( radius
-        , angle_range
-        , internal_angle + angle_range[ 1 ]
-        , concat( internal_buffer, [ to_cartesian_from_polar( radius, internal_angle ) ] )
-        )
+  radius <= 0
+    ? [ [ 0, 0 ] ]
+    : let( internal_angle = internal_angle == [ ] ? angle_range[ 0 ] : internal_angle )
+        internal_angle >= angle_range[ 2 ] - 1.0e-9
+          ? concat( internal_buffer, [ to_cartesian_from_polar( radius, angle_range[ 2 ] ) ] )
+          : generate_arc_vertices_range
+            ( radius
+            , angle_range
+            , internal_angle + angle_range[ 1 ]
+            , concat( internal_buffer, [ to_cartesian_from_polar( radius, internal_angle ) ] )
+            )
   ;

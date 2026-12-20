@@ -74,4 +74,5 @@ reference_switch_parameters_Cherry_MX =
 
   , [ "stage_additional_antena", [ ] ] // 青軸についてるステージ右側のアンテナっぽい部品を再現したい場合に値を入れます [ 直径 mm, 高さ mm, 切り落とし角度 deg ]
   , [ "stage_additional_corner_craw", [ ] ] // 青軸についてるステージ側面前後の四隅付近の謎の凸を再現したい場合に値を入れます [ x-size, y-size, z-size ]
+  , [ "stem_box_wall", [ ] ] // Kailh BOX 等の防塵角囲みクロスを再現する場合に設定 [ 外幅X mm, 外幅Y mm, 壁厚 mm, 高さZ mm, 角R mm ]
 ];

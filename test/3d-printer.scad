@@ -77,7 +77,7 @@ TEXT_HEIGHT = 0.3;
 // 文字列のY軸方向の大きさ [mm]
 TEXT_SIZE = 0.6;
 // 文字列のフォント
-TEXT_FONT = "Yu Gothic";
+TEXT_FONT = "Yu Gothic,Noto Sans CJK JP,Liberation Sans";
 
 // -------- ここからは↑パラメーターを変えて使うだけなら変更しなくていい部分 --------
 // 変更があったときに変える。基本的には数値でインクリメント。
@@ -164,7 +164,7 @@ module make_differences( diameter, dihedral_length, nut_height, nut_outer_diamet
 }
 
 module make_who_am_i( diameter, margin, texts )
-{echo(margin -margin / 2);
+{
   color( TEXT_COLOR )
   {
     translate( [ -margin / 2 + ( margin + TEXT_SIZE * 8 ) / 2, -margin * 7 / 8, -TEXT_HEIGHT ] )
@@ -216,7 +216,7 @@ module make_rail( diameter, dihedral_length, margin, scaling_range )
   steps = ( scaling_range[ 2 ] - scaling_range[ 0 ] ) / scaling_range[ 1 ];
   x_min = dihedral_length * scaling_range[ 0 ];
   dx_min = x_min / 2;
-  x_max = dihedral_length * scaling_range[ 0 ];
+  x_max = dihedral_length * scaling_range[ 2 ];
   dx_max = x_max / 2;
   rail_depth = STAGE_HEIGHT / 2;
   translate( [ diameter / 2 + dihedral_length / 2 + TEXT_SIZE / 2, 0, -rail_depth ] )

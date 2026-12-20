@@ -39,7 +39,7 @@ module bearing
     ball_diameter= outer_inner_radius - inner_outer_radius;
     
     // ボール
-    for( n = [ 0 : number_of_ball ] )
+    for( n = [ 0 : number_of_ball - 1 ] )
       translate( [ ball_orbital_radius * cos( 360 * n / number_of_ball ), ball_orbital_radius * sin( 360 * n / number_of_ball ), length / 2 ] )
         sphere( d = ball_diameter * 0.99 ); // 回る必要があるので一応それっぽく見えるよう注油を前提に僅かに小さく造形
 
@@ -56,7 +56,7 @@ module bearing
           intersection()
           {
             union()
-              for( n = [ 0 : number_of_ball ] )
+              for( n = [ 0 : number_of_ball - 1 ] )
                 translate( [ ball_orbital_radius * cos( 360 * n / number_of_ball ), ball_orbital_radius * sin( 360 * n / number_of_ball ), 0 ] )
                   sphere( d = ball_diameter * 1.35 );
             
@@ -65,7 +65,7 @@ module bearing
                 chamfered_square( [ ball_diameter * retainer_ratio, length ], chamfering_angle = 45, chamfering_length = ball_diameter * 0.01 );
           }
 
-          for( n = [ 0 : number_of_ball ] )
+          for( n = [ 0 : number_of_ball - 1 ] )
             translate( [ ball_orbital_radius * cos( 360 * n / number_of_ball ), ball_orbital_radius * sin( 360 * n / number_of_ball ), 0 ] )
               sphere( d = ball_diameter * 1.1 );
         }

@@ -26,11 +26,11 @@ module shaft
   , chamfering_length = chamfering_parameters != [ ] ? chamfering_parameters[ 1 ] : chamfering_length
   , chamfering_type   = chamfering_parameters != [ ] ? chamfering_parameters[ 2 ] : chamfering_type
 
-  , top_chamfering_angle      = top_chamfering_angle      >  0   ? top_chamfering_angle      : chamfering_angle
-  , top_chamfering_length     = top_chamfering_length     >  0   ? top_chamfering_length     : chamfering_length
+  , top_chamfering_angle      = ( is_num( top_chamfering_angle )      && top_chamfering_angle      > 0 ) ? top_chamfering_angle      : chamfering_angle
+  , top_chamfering_length     = ( is_num( top_chamfering_length )     && top_chamfering_length     > 0 ) ? top_chamfering_length     : chamfering_length
   , top_chamfering_type       = top_chamfering_type       != [ ] ? top_chamfering_type       : chamfering_type
-  , bottom_chamfering_angle   = bottom_chamfering_angle   >  0   ? bottom_chamfering_angle   : chamfering_angle
-  , bottom_chamfering_length  = bottom_chamfering_length  >  0   ? bottom_chamfering_length  : chamfering_length
+  , bottom_chamfering_angle   = ( is_num( bottom_chamfering_angle )   && bottom_chamfering_angle   > 0 ) ? bottom_chamfering_angle   : chamfering_angle
+  , bottom_chamfering_length  = ( is_num( bottom_chamfering_length )  && bottom_chamfering_length  > 0 ) ? bottom_chamfering_length  : chamfering_length
   , bottom_chamfering_type    = bottom_chamfering_type    != [ ] ? bottom_chamfering_type    : chamfering_type
   )
     pipe

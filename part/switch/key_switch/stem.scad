@@ -4,6 +4,14 @@ include <../../../geometry/chamfered_hole.scad>
 include <../../../geometry/rounded_cube.scad>
 include <../../../part/shaft.scad>
 
+module _stem_optional_color( c )
+{
+  if ( is_list( c ) && len( c ) >= 3 )
+    color( c ) children();
+  else
+    children();
+}
+
 /// Cherry MX に近い形状のステムを造形します
 /// @note 実際の Cherry 製のステムには側面のスカート部の下部には僅かに厚みの変化する高さがありますが、
 ///       スイッチとしての機能にはおそらくまったく関与しないか、むしろ悪い影響があるような気がするので
@@ -14,6 +22,8 @@ include <../../../part/shaft.scad>
 /// @param enable_rails true:レール部分を造形します, false:しません
 /// @param enable_shaft true:シャフト部分を造形します, false:しません
 /// @param enable_skirt true:スカート部分を造形します, false:しません
+/// @param xy_offset    3Dプリンター膨張・収縮補正用のクロス/嵌合部オフセット [mm] (+で太らせる, -で細らせる)
+/// @param enable_cross enable_cap_connector の後方互換エイリアス
 module key_switch_stem
 ( data
 , enable_cap_connector = true
@@ -21,16 +31,19 @@ module key_switch_stem
 , enable_rails = true
 , enable_shaft = true
 , enable_skirt = true
+, xy_offset = 0
+, enable_cross = undef
 )
 {
+  cap_en = is_undef( enable_cross ) ? enable_cap_connector : enable_cross;
   type_index = search( [ "type" ], data )[ 0 ];
   if ( type_index != [ ] )
   {
     type = data[ type_index ][ 1 ];
     if ( type == "MX" )
-      _key_switch_stem_MX( data, enable_cap_connector, enable_stage, enable_rails, enable_shaft, enable_skirt );
+      _key_switch_stem_MX( data, cap_en, enable_stage, enable_rails, enable_shaft, enable_skirt, xy_offset );
     else if ( type == "Choc" )
-      _key_switch_stem_Choc( data, enable_cap_connector, enable_stage, enable_rails, enable_shaft, enable_skirt );
+      _key_switch_stem_Choc( data, cap_en, enable_stage, enable_rails, enable_shaft, enable_skirt, xy_offset );
     else
       echo( str( "key_switch_stem: 不明な type (", type, ") です。 MX または Choc の何れかにしか対応していません。" ) );
   }
@@ -43,6 +56,7 @@ module _key_switch_stem_Choc
 , enable_rails = true
 , enable_shaft = true
 , enable_skirt = true
+, xy_offset = 0
 )
 {
   indices = 
@@ -99,9 +113,10 @@ module _key_switch_stem_Choc
 
   module _top_holes()
   {
+    adj_hole = [ max( 0.3, top_hole_size[ 0 ] - xy_offset * 2 ), max( 0.5, top_hole_size[ 1 ] - xy_offset * 2 ), top_hole_size[ 2 ] ];
     for ( x = [ +1, -1 ] )
       translate( [ x * top_hole_distance / 2, 0, 0 ] )
-        chamfered_hole( top_hole_size, apertural_angle = stage_hole_apertural_angle, apertural_length = stage_hole_apertural_length, center = true );
+        chamfered_hole( adj_hole, apertural_angle = stage_hole_apertural_angle, apertural_length = stage_hole_apertural_length, center = true );
   }
 
   module _front_rail()
@@ -210,7 +225,7 @@ module _key_switch_stem_Choc
             _stage_longitudinal_hole();
   }
 
-  color( stem_color )
+  _stem_optional_color( stem_color )
   union()
   {
     // stage
@@ -249,6 +264,7 @@ module _key_switch_stem_MX
 , enable_rails = true
 , enable_shaft = true
 , enable_skirt = true
+, xy_offset = 0
 )
 {
   // data から必要なパラメーター群の index 群を取得
@@ -335,13 +351,16 @@ module _key_switch_stem_MX
 
       , "stage_additional_antena"
       , "stage_additional_corner_craw"
+      , "stem_box_wall"
       ]
     , data
     );
 
-  // data から必要なパラメーター群を取得
-  cxxy                                = data[ indices[  0 ] ][ 1 ];
-  cyxy                                = data[ indices[  1 ] ][ 1 ];
+  // data から必要なパラメーター群を取得 (xy_offset でクロス棒幅の太り・縮みを直接補正可能)
+  cxxy_raw                            = data[ indices[  0 ] ][ 1 ];
+  cyxy_raw                            = data[ indices[  1 ] ][ 1 ];
+  cxxy                                = [ max( 0.6, cxxy_raw[ 0 ] + xy_offset * 2 ), max( 0.4, cxxy_raw[ 1 ] + xy_offset * 2 ) ];
+  cyxy                                = [ max( 0.4, cyxy_raw[ 0 ] + xy_offset * 2 ), max( 0.6, cyxy_raw[ 1 ] + xy_offset * 2 ) ];
   cz                                  = data[ indices[  2 ] ][ 1 ];
   housing_bottom_outer_size           = data[ indices[  3 ] ][ 1 ];
   housing_height                      = data[ indices[  4 ] ][ 1 ];
@@ -397,8 +416,9 @@ module _key_switch_stem_MX
   stem_cross_y_notch_chamfering_angle = data[ indices[ 51 ] ][ 1 ];
   stem_cross_y_notch_height           = data[ indices[ 52 ] ][ 1 ];
 
-  stem_cross_x_bar_extruding                            = data[ indices[ 53 ] ][ 1 ];
-  stem_cross_x_bar_extruding_chamfering_parameters  = data[ indices[ 54 ] ][ 1 ];
+  stem_cross_x_bar_extruding_raw                        = data[ indices[ 53 ] ][ 1 ];
+  stem_cross_x_bar_extruding                            = [ max( 0.6, stem_cross_x_bar_extruding_raw[ 0 ] + xy_offset * 2 ), max( 0.4, stem_cross_x_bar_extruding_raw[ 1 ] + xy_offset * 2 ), stem_cross_x_bar_extruding_raw[ 2 ] ];
+  stem_cross_x_bar_extruding_chamfering_parameters      = data[ indices[ 54 ] ][ 1 ];
 
   stem_cross_x_bar_inset_width                            = data[ indices[ 55 ] ][ 1 ];
 
@@ -420,26 +440,8 @@ module _key_switch_stem_MX
 
   stage_additional_antena       = data[ indices[ 68 ] ][ 1 ];
   stage_additional_corner_craw  = data[ indices[ 69 ] ][ 1 ];
+  stem_box_wall                 = indices[ 70 ] != [ ] ? data[ indices[ 70 ] ][ 1 ] : [ ];
 
-  // 原点で作成した後でハウジングに収まる位置へ移動するための移動量
-  translation = 
-    [ housing_bottom_outer_size[ 0 ] / 2
-    , housing_bottom_outer_size[ 1 ] / 2
-    , housing_height
-    ];
-
-  module _cross_x_inset()
-  {
-    rotate( [ 90, 0, 0 ] )
-    linear_extrude( stem_cross_x_bar_inset_size[ 1 ], center = true )
-    chamfered_square
-    ( [ stem_cross_x_bar_inset_size[ 0 ], stem_cross_x_bar_inset_size[ 2 ] ]
-    , center = [ true, false ]
-    , inner_top_chamfering_parameters = stem_cross_x_bar_inset_top_chamfering_parameters
-    , outer_top_chamfering_parameters = stem_cross_x_bar_inset_top_chamfering_parameters
-    );
-  }
-  
   module _cross()
   {
     difference()
@@ -521,6 +523,25 @@ module _key_switch_stem_MX
           , "C"
           ]
         );
+      }
+    }
+
+    // Kailh BOX 系防塵ウォール [ outer_x, outer_y, wall_thickness, height, corner_r ]
+    if ( stem_box_wall != [ ] )
+    {
+      bx = max( 2.0, stem_box_wall[ 0 ] + xy_offset * 2 );
+      by = max( 2.0, stem_box_wall[ 1 ] + xy_offset * 2 );
+      bw = stem_box_wall[ 2 ];
+      bz = stem_box_wall[ 3 ];
+      br = len( stem_box_wall ) > 4 ? stem_box_wall[ 4 ] : 0.45;
+      ir = max( 0.05, br - bw * 0.5 );
+      difference()
+      {
+        linear_extrude( bz )
+          chamfered_square( [ bx, by ], chamfering_parameters = [ 0, br, "R" ], center = true );
+        translate( [ 0, 0, -1.0e-2 ] )
+          linear_extrude( bz + 2.0e-2 )
+            chamfered_square( [ bx - bw * 2, by - bw * 2 ], chamfering_parameters = [ 0, ir, "R" ], center = true );
       }
     }
   }
@@ -944,7 +965,7 @@ module _key_switch_stem_MX
   {
     if ( stem_skirt_splitter == [ ] )
       // スカート分離しないぱたーん
-      color( stem_color )
+      _stem_optional_color( stem_color )
       {
         _stage_skirt_rails();
         if ( enable_shaft )
@@ -955,10 +976,10 @@ module _key_switch_stem_MX
     else
     { // スカート分離型ぱたーん
       if ( splitted_part_enabling[ 0 ] )
-        color( stem_color )
+        _stem_optional_color( stem_color )
           _stem_splitted_body();
       if ( splitted_part_enabling[ 1 ] )
-        color( stem_skirt_color )
+        _stem_optional_color( stem_skirt_color )
           _stem_splitted_skirt();
     }
   }

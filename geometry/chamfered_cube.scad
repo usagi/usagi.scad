@@ -63,9 +63,9 @@ module chamfered_cube
 {
   let
   ( center = 
-    [ center == true || center[ 0 ]
-    , center == true || center[ 1 ]
-    , center == true || center[ 2 ]
+    [ is_list( center ) ? center[ 0 ] : ( center == true )
+    , is_list( center ) ? center[ 1 ] : ( center == true )
+    , is_list( center ) ? center[ 2 ] : ( center == true )
     ]
   )
   translate

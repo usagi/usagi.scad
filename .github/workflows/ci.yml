@@ -1,0 +1,131 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build-3mf:
+    name: OpenSCAD Manifold Verification & 3MF Pack
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install OpenSCAD Snapshot (Manifold + 3MF Export)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ca-certificates curl zip unzip \
+            libegl1 libgl1 libglu1-mesa libxkbcommon0 libfontconfig1 libharfbuzz0b libx11-6 libxcb1
+          APPIMAGE_NAME="$(curl -fsSL https://files.openscad.org/snapshots/ \
+            | grep -oE 'OpenSCAD-[0-9]{4}\.[0-9]{2}\.[0-9]{2}[0-9.a-zA-Z_-]*x86_64\.AppImage' \
+            | sort -u | tail -n 1)"
+          test -n "${APPIMAGE_NAME}"
+          echo "Downloading ${APPIMAGE_NAME}..."
+          curl -fL --retry 3 "https://files.openscad.org/snapshots/${APPIMAGE_NAME}" -o /tmp/openscad.AppImage
+          chmod +x /tmp/openscad.AppImage
+          cat << 'EOF' | sudo tee /usr/local/bin/openscad >/dev/null
+          #!/usr/bin/env bash
+          export APPIMAGE_EXTRACT_AND_RUN=1
+          exec /tmp/openscad.AppImage "$@"
+          EOF
+          sudo chmod +x /usr/local/bin/openscad
+          openscad --version
+
+      - name: Verify all examples and testers (--backend=Manifold --hardwarnings)
+        run: |
+          mkdir -p dist/_check
+          check_scad() {
+            local scad="$1"
+            local out="$2"
+            echo "Checking ${scad}..."
+            openscad --backend=Manifold --hardwarnings -o "${out}" "${scad}"
+            test -s "${out}"
+          }
+          check_scad example/geometry/chamfered_square.scad             dist/_check/01.svg
+          check_scad example/geometry/chamfered_cube.scad               dist/_check/02.3mf
+          check_scad example/geometry/chamfered_hole.scad               dist/_check/03.3mf
+          check_scad example/utility/color/HSL.scad                     dist/_check/04.3mf
+          check_scad example/part/mechanical.scad                       dist/_check/05.3mf
+          check_scad example/part/screw.scad                            dist/_check/06.3mf
+          check_scad example/part/switch/key_switch/stem.scad           dist/_check/07.3mf
+          check_scad example/part/switch/key_switch/stem_Cherry_MX_Blue.scad dist/_check/08.3mf
+          check_scad example/product/the_MX_of_the_ring.scad            dist/_check/09.3mf
+          check_scad example/product/keyboard_parts.scad                dist/_check/10.3mf
+          check_scad test/3d-printer.scad                               dist/_check/11.3mf
+          check_scad test/keycap_stem_tester.scad                       dist/_check/12.3mf
+          rm -rf dist/_check
+
+      - name: Build multi-color & metadata .3mf release pack
+        run: |
+          STAGE="dist/3mf_stage"
+          mkdir -p "${STAGE}/testers" "${STAGE}/keyboard" "${STAGE}/stems" "${STAGE}/fasteners"
+
+          build_3mf() {
+            local rel_out="$1"
+            local scad="$2"
+            local title="$3"
+            shift 3
+            local dest="${STAGE}/${rel_out}"
+            echo "Building ${rel_out}..."
+            openscad \
+              --backend=Manifold \
+              --enable=lazy-union \
+              --hardwarnings \
+              -O export-3mf/material-type=color \
+              -O export-3mf/color-mode=model \
+              -O export-3mf/unit=millimeter \
+              -O export-3mf/add-meta-data=true \
+              -O "export-3mf/meta-data-title=${title}" \
+              -O "export-3mf/meta-data-designer=USAGI.NETWORK / Usagi Ito" \
+              -O "export-3mf/meta-data-copyright=Copyright (c) USAGI.NETWORK" \
+              -O "export-3mf/meta-data-license-terms=MIT" \
+              "$@" \
+              -o "${dest}" \
+              "${scad}"
+            unzip -p "${dest}" 3D/3dmodel.model | grep -q 'unit="millimeter"'
+            unzip -p "${dest}" 3D/3dmodel.model | grep -q '<mesh>'
+            unzip -p "${dest}" 3D/3dmodel.model | grep -q 'USAGI.NETWORK'
+          }
+
+          build_3mf testers/JIS_M2_3D_Printer_Accuracy_Tester.3mf test/3d-printer.scad "JIS M2 3D Printer Accuracy Tester" -D DIAMETER=2 -D RESOLUTION_IN_RENDER=0.06
+          build_3mf testers/JIS_M3_3D_Printer_Accuracy_Tester.3mf test/3d-printer.scad "JIS M3 3D Printer Accuracy Tester" -D DIAMETER=3 -D RESOLUTION_IN_RENDER=0.08
+          build_3mf testers/Keycap_Stem_Fit_Tester_MX_Choc.3mf    test/keycap_stem_tester.scad "MX & Kailh Choc Fit Clearance Tester"
+
+          build_3mf keyboard/Keycap_MX_1U_Cylindrical_Homing.3mf      usagi_studio.scad "1U MX Cylindrical Keycap"        -D 'PART="keycap"' -D 'MOUNT_TYPE="MX"' -D 'KEYCAP_LEGEND=""' -D 'KEYCAP_HOMING="bar"' -D RESOLUTION_MM=0.06
+          build_3mf keyboard/Keycap_Choc_1U_Spherical.3mf             usagi_studio.scad "1U Kailh Choc V1 Keycap"         -D 'PART="keycap"' -D 'MOUNT_TYPE="Choc"' -D 'KEYCAP_PROFILE="spherical"' -D 'KEYCAP_LEGEND=""' -D 'KEYCAP_HOMING="none"' -D RESOLUTION_MM=0.06
+          build_3mf keyboard/Rotary_Encoder_Knob_EC11_D_Shaft.3mf     usagi_studio.scad "EC11 Rotary Encoder Fluted Knob" -D 'PART="knob"' -D RESOLUTION_MM=0.06
+          build_3mf keyboard/The_MX_of_the_Ring_Size11_51.3mm.3mf     usagi_studio.scad "The MX of the Ring (JP Size 11)" -D 'PART="ring"' -D RING_CIRCUMFERENCE_MM=51.3 -D 'RING_INNER_TEXT="USAGI.NETWORK"' -D RESOLUTION_MM=0.06
+
+          build_3mf stems/Stem_Cherry_MX_Blue_Split_Click_Jacket.3mf usagi_studio.scad "Cherry MX Blue 2-Part Stem"  -D 'PART="stem"' -D 'STEM_PRESET="Cherry MX Blue"'     -D RESOLUTION_MM=0.05
+          build_3mf stems/Stem_Kailh_Speed_Gold_Clicky.3mf           usagi_studio.scad "Kailh Speed Gold Stem"       -D 'PART="stem"' -D 'STEM_PRESET="Kailh Speed Gold"'   -D RESOLUTION_MM=0.05
+          build_3mf stems/Stem_Kailh_Speed_Bronze_Clicky.3mf         usagi_studio.scad "Kailh Speed Bronze Stem"     -D 'PART="stem"' -D 'STEM_PRESET="Kailh Speed Bronze"' -D RESOLUTION_MM=0.05
+          build_3mf stems/Stem_Kailh_Pro_Burgundy_Linear.3mf         usagi_studio.scad "Kailh Pro Burgundy Stem"     -D 'PART="stem"' -D 'STEM_PRESET="Kailh Pro Burgundy"' -D RESOLUTION_MM=0.05
+          build_3mf stems/Stem_Kailh_BOX_White_Dustproof.3mf         usagi_studio.scad "Kailh BOX White Dustproof"   -D 'PART="stem"' -D 'STEM_PRESET="Kailh BOX White"'    -D RESOLUTION_MM=0.05
+          build_3mf stems/Stem_Kailh_Choc_V1_White.3mf               usagi_studio.scad "Kailh Choc V1 White Stem"    -D 'PART="stem"' -D 'STEM_PRESET="Kailh Choc White"'   -D RESOLUTION_MM=0.05
+
+          build_3mf fasteners/JIS_B_1176_Socket_Cap_M3x8.3mf   usagi_studio.scad "JIS B 1176 M3x8 Socket Cap Screw"    -D 'PART="bolt"' -D METRIC_DIAMETER=3 -D SCREW_LENGTH_MM=8 -D SCREW_TYPE=100 -D RESOLUTION_MM=0.06
+          build_3mf fasteners/JIS_B_1194_Countersunk_M3x8.3mf  usagi_studio.scad "JIS B 1194 M3x8 Countersunk Screw"   -D 'PART="bolt"' -D METRIC_DIAMETER=3 -D SCREW_LENGTH_MM=8 -D SCREW_TYPE=101 -D RESOLUTION_MM=0.06
+          build_3mf fasteners/JIS_B_1181_Style1_Hex_Nut_M3.3mf usagi_studio.scad "JIS B 1181 M3 Style 1 Hex Nut"       -D 'PART="nut"' -D METRIC_DIAMETER=3 -D RESOLUTION_MM=0.06
+          build_3mf fasteners/Heat_Set_Insert_Boss_M3_H6.5.3mf usagi_studio.scad "M3 Heat-Set Insert Standoff Boss"    -D 'PART="insert_boss"' -D METRIC_DIAMETER=3 -D RESOLUTION_MM=0.06
+
+          cp LICENSE "${STAGE}/LICENSE"
+          VERSION="${GITHUB_REF_NAME:-2.0.0}"
+          if [[ "${GITHUB_REF_TYPE:-}" != "tag" ]]; then
+            VERSION="2.0.0"
+          fi
+          (cd "${STAGE}" && zip -9 -r "../usagi-scad-${VERSION}-3mf-pack.zip" .)
+          ls -lh dist/*.zip
+
+      - name: Upload 3MF Pack Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: usagi-scad-3mf-pack
+          path: dist/usagi-scad-*-3mf-pack.zip
+          if-no-files-found: error

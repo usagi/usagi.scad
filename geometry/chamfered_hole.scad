@@ -26,35 +26,41 @@ module chamfered_hole
       translate( [ 0, 0, -hole_size[ 2 ] ] )
         cube( hole_size );
       
-      ah = apertural_angle / 2;
-      dy = apertural_length / tan( ah );
-      dh = apertural_length * 2;
-      s = [ hole_size[ 0 ] + dh, hole_size[ 1 ] + dh, dy * 2 ];
-      cp = [ ah, dy, "C" ];
+      if ( apertural_length > 0 )
+      {
+        ah = apertural_angle / 2;
+        dy = apertural_length / tan( ah );
+        dh = apertural_length * 2;
+        s = [ hole_size[ 0 ] + dh, hole_size[ 1 ] + dh, dy * 2 ];
+        cp = [ ah, dy, "C" ];
 
-      translate( [ -apertural_length, -apertural_length, -dy ] )
-        chamfered_cube( s, bottom_chamfering_parameters = cp );
+        translate( [ -apertural_length, -apertural_length, -dy ] )
+          chamfered_cube( s, bottom_chamfering_parameters = cp );
 
-      if ( piercing )
-        translate( [ -apertural_length, -apertural_length, -hole_size[ 2 ] - dy ] )
-          chamfered_cube( s, top_chamfering_parameters = cp );
+        if ( piercing )
+          translate( [ -apertural_length, -apertural_length, -hole_size[ 2 ] - dy ] )
+            chamfered_cube( s, top_chamfering_parameters = cp );
+      }
     }
   else if ( hole_type == "cylinder" )
   {
     translate( [ 0, 0, -hole_size[ 1 ] ] )
       cylinder( d = hole_size[ 0 ], h = hole_size[ 1 ] );
 
-    ah = apertural_angle / 2;
-    dy = apertural_length / tan( ah );
-    dd = apertural_length * 2;
-    
-    cp = [ ah, dy, "C" ];
+    if ( apertural_length > 0 )
+    {
+      ah = apertural_angle / 2;
+      dy = apertural_length / tan( ah );
+      dd = apertural_length * 2;
+      
+      cp = [ ah, dy, "C" ];
 
-    translate( [ 0, 0, -dy ] )
-      shaft( hole_size[ 0 ] + dd, dy * 2, chamfering_parameters = cp );        
-    
-    if ( piercing )
-      translate( [ 0, 0, -hole_size[ 1 ] - dy ] )
-        shaft( hole_size[ 0 ] + dd, dy * 2, chamfering_parameters = cp );
+      translate( [ 0, 0, -dy ] )
+        shaft( hole_size[ 0 ] + dd, dy * 2, chamfering_parameters = cp );        
+      
+      if ( piercing )
+        translate( [ 0, 0, -hole_size[ 1 ] - dy ] )
+          shaft( hole_size[ 0 ] + dd, dy * 2, chamfering_parameters = cp );
+    }
   }
 }

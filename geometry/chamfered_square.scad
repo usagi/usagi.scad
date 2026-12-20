@@ -86,9 +86,10 @@ module chamfered_square
   , outer_bottom_chamfering_type   = outer_bottom_chamfering_parameters != [ ] ? outer_bottom_chamfering_parameters[ 2 ] : outer_bottom_chamfering_type
   )
   let
-  ( center = 
-    [ center == true || center[ 0 ]
-    , center == true || center[ 1 ]
+  ( size = is_list( size ) ? size : [ size, size ]
+  , center = 
+    [ is_list( center ) ? center[ 0 ] : ( center == true )
+    , is_list( center ) ? center[ 1 ] : ( center == true )
     ]
   )
   translate
@@ -97,9 +98,8 @@ module chamfered_square
     ]
   )
   let
-  ( size = len( size ) == 2 ? size : [ size, size ]
-  // to LOD-1 via LOD-2
-  , inner_chamfering_angle  = inner_chamfering_angle  != [ ] ? inner_chamfering_angle  : chamfering_angle
+  ( // to LOD-1 via LOD-2
+    inner_chamfering_angle  = inner_chamfering_angle  != [ ] ? inner_chamfering_angle  : chamfering_angle
   , outer_chamfering_angle  = outer_chamfering_angle  != [ ] ? outer_chamfering_angle  : chamfering_angle
   , inner_chamfering_length = inner_chamfering_length != [ ] ? inner_chamfering_length : chamfering_length
   , outer_chamfering_length = outer_chamfering_length != [ ] ? outer_chamfering_length : chamfering_length
@@ -126,12 +126,12 @@ module chamfered_square
     outer_top_chamfering_length_x    = outer_top_chamfering_length    * tan( outer_top_chamfering_angle    );
 
     vertices_outer_bottom = 
-      outer_bottom_chamfering_type == "R"
+      ( outer_bottom_chamfering_type == "R" && outer_bottom_chamfering_length > 0 )
         ? translate_vector
           ( [ size[ 0 ] - outer_bottom_chamfering_length, outer_bottom_chamfering_length ]
           , generate_arc_vertices( outer_bottom_chamfering_length,   0,  90 )
           )
-        : outer_bottom_chamfering_type == "C"
+        : ( outer_bottom_chamfering_type == "C" && outer_bottom_chamfering_length > 0 )
             ? [ [ size[ 0 ]                                   , outer_bottom_chamfering_length ]
               , [ size[ 0 ] - outer_bottom_chamfering_length_x, 0                              ]
               ]
@@ -141,12 +141,12 @@ module chamfered_square
     
 
     vertices_inner_bottom =
-      inner_bottom_chamfering_type == "R"
+      ( inner_bottom_chamfering_type == "R" && inner_bottom_chamfering_length > 0 )
         ? translate_vector
           ( [ inner_bottom_chamfering_length, inner_bottom_chamfering_length ]
           , generate_arc_vertices( inner_bottom_chamfering_length,  90, 180 )
           )
-        : inner_bottom_chamfering_type == "C"
+        : ( inner_bottom_chamfering_type == "C" && inner_bottom_chamfering_length > 0 )
             ? [ [ inner_bottom_chamfering_length_x, 0                              ]
               , [ 0                               , inner_bottom_chamfering_length ]
               ]
@@ -155,12 +155,12 @@ module chamfered_square
       ;
     
     vertices_inner_top = 
-      inner_top_chamfering_type == "R"
+      ( inner_top_chamfering_type == "R" && inner_top_chamfering_length > 0 )
         ? translate_vector
           ( [ inner_top_chamfering_length, size[ 1 ] - inner_top_chamfering_length ]
           , generate_arc_vertices( inner_top_chamfering_length, 180, 270 )
           )
-        : inner_top_chamfering_type == "C"
+        : ( inner_top_chamfering_type == "C" && inner_top_chamfering_length > 0 )
             ? [ [ 0                            , size[ 1 ] - inner_top_chamfering_length ]
               , [ inner_top_chamfering_length_x, size[ 1 ]                               ]
               ]
@@ -169,12 +169,12 @@ module chamfered_square
       ;
 
     vertices_outer_top = 
-      outer_top_chamfering_type == "R"
+      ( outer_top_chamfering_type == "R" && outer_top_chamfering_length > 0 )
         ? translate_vector
           ( [ size[ 0 ] - outer_top_chamfering_length, size[ 1 ] - outer_top_chamfering_length ]
           , generate_arc_vertices( outer_top_chamfering_length, 270, 360 )
           )
-        : outer_top_chamfering_type == "C"
+        : ( outer_top_chamfering_type == "C" && outer_top_chamfering_length > 0 )
             ? [ [ size[ 0 ] - outer_top_chamfering_length_x, size[ 1 ]                               ]
               , [ size[ 0 ]                                , size[ 1 ] - outer_top_chamfering_length ]
               ]

@@ -10,20 +10,21 @@
 // ---------------------------
 
 /// @brief 「ねじ」を呼び径、ピッチ、長さ、形状、分解能を指定して生成
-/// @note JIS B { 1176, 1177, 1180: { 2004, 2014 } }
+/// @note JIS B { 1176, 1177, 1180: { 2004, 2014 }, 1194 }
 /// @param diameter 呼び径(螺子の螺子部分の直径。M2なら2,M2.5なら2.5,M8なら8の部分)
-/// @param length   螺子部分の長さ
+/// @param length   螺子部分の長さ(type == 101 の六角穴付き皿ボルトのみ JIS B 1194 規格通り頭部を含む全長)
 /// @param pitch    螺子ピッチ:=螺子山1周でネジ部分の長さ方向にどれだけ進むか
 ///                   default=0の場合は並目ピッチを自動的に採用します。
 ///                   細目や独自のピッチを指定したい場合のみ具体的に指定します。
 /// @param type     螺子の種類
 ///                    -1: 寸切り(両端面取りなし/凸螺子山クリアランスなし; このタイプは"螺子穴を掘るための型"が必要な場合に使用する特殊なタイプです)
 ///                     0: 寸切り; flush cut bolt
-///                     1: 六角穴付き止めねじ(平先)    ; hexagon socket set screw      (only available: M1.6/2/2.5/2/    4/5/6/8/10/12/   16/   20/   24)
-///                     2: 六角穴付き止めねじ(とがり先); hexagon socket set screw      (only available: M1.6/2/2.5/2/    4/5/6/8/10/12/   16/   20/   24)
-///                     3: 六角穴付き止めねじ(棒先)    ; hexagon socket set screw      (only available: M1.6/2/2.5/2/    4/5/6/8/10/12/   16/   20/   24)
-///                     4: 六角穴付き止めねじ(くぼみ先); hexagon socket set screw      (only available: M1.6/2/2.5/2/    4/5/6/8/10/12/   16/   20/   24)
-///                   100: 六角穴付き                ; hexagon socket head cap screw (only available: M1.6/2/2.5/3/    4/5/6/8/10/12/14/16/18/20/22/24/27/30/33/36/39/42/45/48/52/56/   64)
+///                     1: 六角穴付き止めねじ(平先)    ; hexagon socket set screw      (only available: M1.6/2/2.5/3/    4/5/6/8/10/12/   16/   20/   24)
+///                     2: 六角穴付き止めねじ(とがり先); hexagon socket set screw      (only available: M1.6/2/2.5/3/    4/5/6/8/10/12/   16/   20/   24)
+///                     3: 六角穴付き止めねじ(棒先)    ; hexagon socket set screw      (only available: M1.6/2/2.5/3/    4/5/6/8/10/12/   16/   20/   24)
+///                     4: 六角穴付き止めねじ(くぼみ先); hexagon socket set screw      (only available: M1.6/2/2.5/3/    4/5/6/8/10/12/   16/   20/   24)
+///                   100: 六角穴付き                ; hexagon socket head cap screw (only available: M1.6/2/2.5/3/    4/5/6/8/10/12/14/16/   20/   24/   30/   36/   42/   48/   56/   64)
+///                   101: 六角穴付き皿              ; hexagon socket countersunk    (only available: M    2/2.5/3/    4/5/6/8/10/12/   16/   20)
 ///                   200: 六角(JIS B 1180:2004)     ; hexagon head bolt             (only available: M1.6/2/2.5/3/3.5/4/5/6/8/10/12/14/16/18/20/22/24/27/30/33/36/39/42/45/48/52/56/60/64)
 ///                   201: 六角(JIS B 1180:2014)     ; hexagon head bolt             (only available: M1.6/2/2.5/3/3.5/4/5/6/8/10/12/14/16/18/20/22/24/27/30/33/36/39/42/45/48/52/56/60/64)
 ///                        note: このライブラリーで扱う六角ボルトの JIS B 1180 の 2004 -> 2014 の違いは
@@ -31,24 +32,30 @@
 ///                                (2) M10/12/14/22 それぞれ二面幅が 1mm または 2mm 変更
 ///                              です。どちらを使うか迷ったら新しい 2014 版の規格を採用すればよいかもしれません。
 /// @param resolution XY軸方向を基準とした分解能 [mm/XY-axis]
-module screw( diameter, length, pitch = 0, type = 100, resolution = 0.05 )
+/// @param xy_offset  3Dプリンター膨張・収縮補正用の半径オフセット [mm] (例: FDM太り対策で雄ねじを少し細くする場合は -0.05)
+module screw( diameter, length, pitch = 0, type = 100, resolution = 0.05, xy_offset = 0 )
 {
   round_subdivision = calculate_round_subdivision( diameter, resolution );
 
-  let( pitch = pitch == 0 ? get_screw_pitch_from_diameter( diameter ) : pitch )
+  let
+  ( pitch = pitch == 0 ? get_screw_pitch_from_diameter( diameter ) : pitch
+  , eff_d = max( 0.4, diameter + xy_offset * 2 )
+  )
   {
     angle = 60;
     root_clearance = calculate_root_clearance( pitch );
     if ( type == -1 )
-      screw_thread( diameter, pitch, angle, length, root_clearance,  0,  0, true, resolution );
+      screw_thread( eff_d, pitch, angle, length, root_clearance,  0,  0, true, resolution );
     else if ( type == 0 )
-      screw_thread( diameter, pitch, angle, length, root_clearance, 45, 45, false, resolution );
+      screw_thread( eff_d, pitch, angle, length, root_clearance, 45, 45, false, resolution );
     else if ( type >= 1 && type <= 4 )
-      screw_hexagon_socket_set( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision );
+      screw_hexagon_socket_set( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision, eff_d );
     else if ( type == 100 )
-      screw_hexagon_socket_head_cap( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision );
+      screw_hexagon_socket_head_cap( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision, eff_d );
+    else if ( type == 101 )
+      screw_hexagon_socket_countersunk( diameter, length, pitch, angle, root_clearance, resolution, round_subdivision, eff_d );
     else if ( type == 200 || type == 201 )
-      screw_hexagon_head( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision );
+      screw_hexagon_head( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision, eff_d );
     else
       echo( str( "不明な type(=", type, ")で screw が呼び出されました。 screw の type の仕様を確認し、再設定して下さい。" ) );
   }
@@ -92,6 +99,7 @@ module nut
 , has_washer_face = false
 , pitch = 0
 , resolution = 0.05
+, hole_clearance = 0
 )
 {
   chamferings = nut_style_to_chamferings( style, top_chamfering, bottom_chamfering, has_washer_face );
@@ -113,23 +121,25 @@ module nut
   }
   else
   {
-    let( pitch = pitch == 0 ? get_screw_pitch_from_diameter( diameter ) : pitch )
+    let
+    ( pitch = pitch == 0 ? get_screw_pitch_from_diameter( diameter ) : pitch
+    , hole_d = max( 0.4, diameter + hole_clearance * 2 )
+    )
       difference()
       {
         // ナット本体
         hex_head( ps[ 0 ], ps[ 1 ], chamferings[ 0 ] ? 30 : 0, chamferings[ 1 ] ? 30 : 0 );
 
         // 螺子型
-        p = get_screw_pitch_from_diameter( diameter );
         translate( [ 0, 0, -pitch ] )
-          screw( diameter, ps[ 1 ] + 2 * pitch, type = -1, pitch = pitch, resolution = resolution );
+          screw( hole_d, ps[ 1 ] + 2 * pitch, type = -1, pitch = pitch, resolution = resolution );
         
         if ( chamferings[ 2 ] )
           // ワッシャーフェイス
           washer_face( ps[ 3 ] / 2, ps[ 0 ] * 2, ps[ 2 ], round_subdivision );
         
         // インロー部面取り; 外側の面取り方式によらず穴は常に面取りする
-        chamfer_hole( diameter, ps[ 1 ], 30, 30, 0.05, round_subdivision );
+        chamfer_hole( hole_d, ps[ 1 ], 30, 30, 0.05, round_subdivision );
       }
   }
 }
@@ -632,17 +642,17 @@ function get_JIS_B_1181_hex_nut_parameters( diameter, style = 1 ) =
   ) :
   style == 2 ?
   ( // style 2
-    diameter ==  5   ? [  8.00,  5.10, 0.50,  6.90, [ [  ]          ] ] :
-    diameter ==  6   ? [ 10.00,  5.70, 0.50,  8.90, [ [  ]          ] ] :
-    diameter ==  8   ? [ 13.00,  7.50, 0.50, 11.60, [ [ 1 ]         ] ] :
-    diameter == 10   ? [ 16.00,  9.30, 0.50, 14.60, [ [ 1, 1.25 ]   ] ] :
-    diameter == 12   ? [ 18.00, 12.00, 0.50, 16.60, [ [ 1.5, 1.25 ] ] ] :
-    diameter == 14   ? [ 21.00, 14.10, 0.60, 19.60, [ [ 1.5 ]       ] ] :
-    diameter == 16   ? [ 24.00, 16.40, 0.50, 22.50, [ [ 1.5 ]       ] ] :
-    diameter == 20   ? [ 30.00, 20.30, 0.50, 27.70, [ [ 1.5 ]       ] ] :
-    diameter == 24   ? [ 36.00, 23.90, 0.50, 33.20, [ [ 2 ]         ] ] :
-    diameter == 30   ? [ 46.00, 28.60, 0.50, 42.70, [ [ 2 ]         ] ] :
-    diameter == 36   ? [ 55.00, 34.70, 0.50, 51.10, [ [ 3 ]         ] ] :
+    diameter ==  5   ? [  8.00,  5.10, 0.50,  6.90, [  ]          ] :
+    diameter ==  6   ? [ 10.00,  5.70, 0.50,  8.90, [  ]          ] :
+    diameter ==  8   ? [ 13.00,  7.50, 0.50, 11.60, [ 1 ]         ] :
+    diameter == 10   ? [ 16.00,  9.30, 0.50, 14.60, [ 1, 1.25 ]   ] :
+    diameter == 12   ? [ 18.00, 12.00, 0.50, 16.60, [ 1.5, 1.25 ] ] :
+    diameter == 14   ? [ 21.00, 14.10, 0.60, 19.60, [ 1.5 ]       ] :
+    diameter == 16   ? [ 24.00, 16.40, 0.50, 22.50, [ 1.5 ]       ] :
+    diameter == 20   ? [ 30.00, 20.30, 0.50, 27.70, [ 1.5 ]       ] :
+    diameter == 24   ? [ 36.00, 23.90, 0.50, 33.20, [ 2 ]         ] :
+    diameter == 30   ? [ 46.00, 28.60, 0.50, 42.70, [ 2 ]         ] :
+    diameter == 36   ? [ 55.00, 34.70, 0.50, 51.10, [ 3 ]         ] :
     0
   ) :
   ( // style 1
@@ -900,20 +910,20 @@ function get_JIS_B_1256_hex_nut_parameters( diameter, type ) =
   0
   ;
 
-function get_washer_style_name( style ) = 
+function get_washer_style_name( type ) = 
   type == 0 ? "JIS B 1256:2008 本体規格 小形/部品等級A" :
   type == 1 ? "JIS B 1256:2008 本体規格 並形/部品等級A (新JIS/みがき丸)" :
   type == 2 ? "JIS B 1256:2008 本体規格 並形面取り/部品等級A" :
   type == 3 ? "JIS B 1256:2008 本体規格 並形/部品等級C" :
   type == 4 ? "JIS B 1256:2008 本体規格 大形/部品等級A" :
-  type == 5 ? "JIS B 1256:2008 本体規格 大形/部品等級c" :
+  type == 5 ? "JIS B 1256:2008 本体規格 大形/部品等級C" :
   type == 6 ? "JIS B 1256:2008 本体規格 特大形/部品等級C" :
   type == -1 ? "JIS B 1256:2008 附属書JA 角座金/小形角" :
-  type == -2 ? "JIS B 1256:2008 附属書JA 角座金/小形角" :
+  type == -2 ? "JIS B 1256:2008 附属書JA 角座金/大形角" :
   "(不明なスタイルID)"
   ;
 
-function get_washer_style_diameters( style ) = 
+function get_washer_style_diameters( type ) = 
   type == 0 ? "1.6/2/2.5/3/3.5/4/5/6/8/10/12/14/16/18/20/22/24/27/30/33/36" :
   type == 1 ? "1.6/2/2.5/3/3.5/4/5/6/8/10/12/14/16/18/20/22/24/27/30/33/36/39/42/45/48/52/56/60/64" :
   type == 2 ? "5/6/8/10/12/14/16/18/20/22/24/27/30/33/36/39/42/45/48/52/56/60/64" :
@@ -926,8 +936,60 @@ function get_washer_style_diameters( style ) =
   "(n/a)"
   ;
 
+/// @brief 六角穴付き皿ボルト (JIS B 1194 / ISO 10642) パラメーター
+/// @return [ 0:頭部外径 dk, 1:頭部高さ k, 2:六角穴二面幅 s, 3:六角穴深さ t, 4:[呼び長さ...] ]
+function get_JIS_B_1194_hexagon_socket_countersunk_parameters( diameter ) =
+  diameter ==  2   ? [  4.0,  1.2,  1.27, 0.75, [ 4, 5, 6, 8, 10, 12, 16 ] ] :
+  diameter ==  2.5 ? [  5.0,  1.5,  1.5 , 0.90, [ 5, 6, 8, 10, 12, 16, 20 ] ] :
+  diameter ==  3   ? [  6.0,  1.7,  2.0 , 1.10, [ 5, 6, 8, 10, 12, 16, 20, 25 ] ] :
+  diameter ==  4   ? [  8.0,  2.3,  2.5 , 1.50, [ 6, 8, 10, 12, 16, 20, 25, 30 ] ] :
+  diameter ==  5   ? [ 10.0,  2.8,  3.0 , 1.90, [ 8, 10, 12, 16, 20, 25, 30, 35, 40 ] ] :
+  diameter ==  6   ? [ 12.0,  3.3,  4.0 , 2.20, [ 10, 12, 16, 20, 25, 30, 35, 40, 45, 50 ] ] :
+  diameter ==  8   ? [ 16.0,  4.4,  5.0 , 3.00, [ 12, 16, 20, 25, 30, 35, 40, 50, 60 ] ] :
+  diameter == 10   ? [ 20.0,  5.5,  6.0 , 3.60, [ 16, 20, 25, 30, 35, 40, 50, 60, 80 ] ] :
+  diameter == 12   ? [ 24.0,  6.5,  8.0 , 4.30, [ 20, 25, 30, 35, 40, 50, 60, 80, 100 ] ] :
+  diameter == 16   ? [ 30.0,  7.5, 10.0 , 4.80, [ 30, 35, 40, 50, 60, 80, 100 ] ] :
+  diameter == 20   ? [ 36.0,  8.5, 12.0 , 5.60, [ 35, 40, 50, 60, 80, 100, 120 ] ] :
+  0
+  ;
+
+module screw_hexagon_socket_countersunk( diameter, length, pitch, angle, root_clearance, resolution, round_subdivision, eff_d = 0 )
+{
+  ps = get_JIS_B_1194_hexagon_socket_countersunk_parameters( diameter );
+  d_thread = eff_d > 0 ? eff_d : diameter;
+  if ( ps == 0 )
+  {
+    echo( str( "注意: 指定された呼び径(", diameter, ")は JIS B 1194 六角穴付き皿ボルトでは定義されていません (対応: M2/2.5/3/4/5/6/8/10/12/16/20)。" ) );
+  }
+  else
+  {
+    dk = ps[ 0 ];
+    k  = min( ps[ 1 ], length * 0.6 );
+    s  = ps[ 2 ];
+    t  = min( ps[ 3 ], length * 0.55 );
+    shank_len = max( pitch, length - k );
+    union()
+    {
+      difference()
+      {
+        union()
+        {
+          // 90 deg 皿頭
+          translate( [ 0, 0, shank_len ] )
+            cylinder( d1 = d_thread, d2 = dk, h = k, $fn = round_subdivision );
+          // ねじ軸部
+          screw_thread( d_thread, pitch, angle, shank_len + 0.05, root_clearance, 0, 45, false, resolution );
+        }
+        // 六角穴
+        translate( [ 0, 0, length ] )
+          hexagon_hole( s, t, round_subdivision = round_subdivision );
+      }
+    }
+  }
+}
+
 /// @brief 六角穴付き止めねじ
-module screw_hexagon_socket_set( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision )
+module screw_hexagon_socket_set( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision, eff_d = 0 )
 {
   ps = get_JIS_B_1177_hexagon_socket_set_parameters( diameter, length );
 
@@ -948,10 +1010,11 @@ module screw_hexagon_socket_set( diameter, length, pitch, type, angle, root_clea
       echo( str( "注意: 指定された呼び径(", diameter, ")と呼び長さ(", length, ")の組み合わせは JIS B 1177 では定義されていません。意図的に特別な呼び長さ設定を望まない場合は length を ", ps[ 5 ] , " の何れかに修正して下さい。" ) );
     
     // 生成
+    d_thread = eff_d > 0 ? eff_d : diameter;
     difference()
     {
       // ねじ部
-      screw_thread( diameter, pitch, angle, length, root_clearance, 90 - ps[ 2 ] / 2, 45, false, resolution );
+      screw_thread( d_thread, pitch, angle, length, root_clearance, 90 - ps[ 2 ] / 2, 45, false, resolution );
 
       // 先
       inner_diameter = diameter - calculate_H( pitch ) * 7 / 8 * 2;
@@ -987,7 +1050,7 @@ module screw_hexagon_socket_set( diameter, length, pitch, type, angle, root_clea
   }
 }
 
-module screw_hexagon_socket_head_cap( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision )
+module screw_hexagon_socket_head_cap( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision, eff_d = 0 )
 {
   // 六角穴付き
   ps = get_JIS_B_1176_hexagon_socket_head_cap_parameters( diameter );
@@ -1021,19 +1084,19 @@ module screw_hexagon_socket_head_cap( diameter, length, pitch, type, angle, root
           hexagon_hole( ps[ 2 ], ps[ 3 ], round_subdivision = round_subdivision );
       }
       // ねじ部
-      screw_thread( diameter, pitch, angle, length, root_clearance, 0, 45, false, resolution );
+      screw_thread( eff_d > 0 ? eff_d : diameter, pitch, angle, length, root_clearance, 0, 45, false, resolution );
     }
   }
 }
 
-module screw_hexagon_head( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision )
+module screw_hexagon_head( diameter, length, pitch, type, angle, root_clearance, resolution, round_subdivision, eff_d = 0 )
 {
   ps = get_JIS_B_1180_hexagon_head_parameters( diameter, type == 201 ? 2014 : 2004 );
 
   if ( ps == 0 )
   {
     // fatal
-    echo( str( "注意: 指定された呼び径(", diameter, ")は JIS B 1176 では定義されていません。意図的に特別な螺子を設計したい場合は screw の実装詳細を覗いて my_screw モジュールを新たにお好みで作成するとよいかもしれません。" ) );
+    echo( str( "注意: 指定された呼び径(", diameter, ")は JIS B 1180 では定義されていません。意図的に特別な螺子を設計したい場合は screw の実装詳細を覗いて my_screw モジュールを新たにお好みで作成するとよいかもしれません。" ) );
     echo( "参考: JIS B 1180 に含まれる呼び径は M1.6/2/2.5/3/4/5/6/8/10/12/14/16/20/24/30/36/42/48/56/64 です。");
   }
   else
@@ -1064,7 +1127,7 @@ module screw_hexagon_head( diameter, length, pitch, type, angle, root_clearance,
         }
       }
       // ねじ部
-      screw_thread( diameter, pitch, angle, length, root_clearance, 0, 45, false, resolution );
+      screw_thread( eff_d > 0 ? eff_d : diameter, pitch, angle, length, root_clearance, 0, 45, false, resolution );
     }
   }
 }
@@ -1200,13 +1263,11 @@ module cylinder_chamferer
   chamfered_x             = outer_radius - chamfered_width;
   chamfered_height_top    = chamfered_width * tan( top_chamfering_angle );
   chamfered_height_bottom = chamfered_width * tan( bottom_chamfering_angle );
-  chamfered_x0_top        = chamfered_x + chamfered_width * half_height / chamfered_height_top;
-  chamfered_x0_bottom     = chamfered_x + chamfered_width * half_height / chamfered_height_bottom;
 
-  bx = bottom_chamfering_angle  > 0 ? chamfered_x0_bottom : outer_radius;
-  by = bottom_chamfering_angle  > 0 ? half_height         : 0;
-  tx = top_chamfering_angle     > 0 ? chamfered_x0_top    : outer_radius;
-  ty = top_chamfering_angle     > 0 ? half_height         : height;
+  bx = bottom_chamfering_angle  > 0 && chamfered_height_bottom > 0 ? ( chamfered_x + chamfered_width * half_height / chamfered_height_bottom ) : outer_radius;
+  by = bottom_chamfering_angle  > 0 && chamfered_height_bottom > 0 ? half_height : 0;
+  tx = top_chamfering_angle     > 0 && chamfered_height_top    > 0 ? ( chamfered_x + chamfered_width * half_height / chamfered_height_top    ) : outer_radius;
+  ty = top_chamfering_angle     > 0 && chamfered_height_top    > 0 ? half_height : height;
 
   rotate_extrude( convexity = 10, $fn = round_subdivision )
     polygon
@@ -1234,7 +1295,7 @@ module hand_screw_head( diameter, number_of_tooth = 64, chamfering_angle = 30, h
     union()
     {
       // 微小な歯車状のグリップ構造部分
-      for ( n = [ 0 : number_of_tooth ] )
+      for ( n = [ 0 : number_of_tooth - 1 ] )
       {
         rotate( a = n * 360 / number_of_tooth, v = [ 0, 0, 1 ] )
           translate( [ 0, radius - gear_height, 0 ] )
